@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ROBOT MINERO // Consola de Control</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+<header class="hud-top">
+    <div class="brand">
+        <div class="brand-badge">⛏</div>
+        <div>
+            <div class="brand-title">ROBOT MINERO</div>
+            <div class="brand-sub">Consola de control y telemetría</div>
+        </div>
+    </div>
+
+    <div class="hud-status-group">
+        <span id="status" class="status-pill">Desconectado</span>
+        <span id="connectionInfo" class="conn-info">Esperando conexión...</span>
+    </div>
+</header>
+
+<div class="rotate-tip">
+    ↻ Gira tu celular en horizontal para usar el modo consola en una sola pantalla.
+</div>
+
+<main class="cockpit">
+
+    <!-- COLUMNA IZQUIERDA: CONEXIÓN Y D-PAD DE TRACCIÓN -->
+    <div class="col">
+        <section class="panel">
+            <div class="panel-title">
+                <span>Conexión ESP32</span>
+            </div>
+            <div>
+                <label for="ipMain">IP del ESP32 principal</label>
+                <input id="ipMain" type="text" value="192.168.4.1" placeholder="192.168.4.1">
+            </div>
+            <button class="btn-connect" onclick="connectRobot()">
+                CONECTAR AL ROBOT
+            </button>
+        </section>
+
+        <section class="panel panel-grow">
+            <div class="panel-title">
+                <span>Control del chasis</span>
+            </div>
+
+            <div class="dpad-wrap">
+                <p class="dpad-hint">Mantén pulsado o usa WASD / Espacio</p>
+
+                <div class="controls">
+                    <button class="empty" tabindex="-1"></button>
+
+                    <button
+                      onpointerdown="move('forward')"
+                      onpointerup="stopRobot()"
+                      onpointerleave="stopRobot()"
+                      onpointercancel="stopRobot()">▲</button>
+
+                    <button class="empty" tabindex="-1"></button>
+
+                    <button
+                      onpointerdown="move('left')"
+                      onpointerup="stopRobot()"
+                      onpointerleave="stopRobot()"
+                      onpointercancel="stopRobot()">◀</button>
+
+                    <button class="btn-stop-center" onclick="stopRobot()">■</button>
+
+                    <button
+                      onpointerdown="move('right')"
+                      onpointerup="stopRobot()"
+                      onpointerleave="stopRobot()"
+                      onpointercancel="stopRobot()">▶</button>
+
+                    <button class="empty" tabindex="-1"></button>
+
+                    <button
+                      onpointerdown="move('backward')"
+                      onpointerup="stopRobot()"
+                      onpointerleave="stopRobot()"
+                      onpointercancel="stopRobot()">▼</button>
+
+                    <button class="empty" tabindex="-1"></button>
+                </div>
+            </div>
+
+            <div class="speed-box">
+                <div class="speed-header">
+                    <label for="speed" class="label-inline">Velocidad PWM</label>
+                    <span class="value" id="speedValue">150</span>
+                </div>
+                <input class="speed" type="range" min="0" max="255" value="150" id="speed" oninput="updateSpeed()">
+            </div>
+
+            <button class="stop" onclick="stopRobot()">
+                🛑 PARADA DE EMERGENCIA
+            </button>
+        </section>
+    </div>
+
+    <!-- COLUMNA CENTRAL: CÁMARA DE EXPLORACIÓN -->
+    <div class="col">
+        <section class="panel cam-panel">
+            <div class="panel-title">
+                <span>📷 Cámara de exploración</span>
+            </div>
+
+            <div class="cam-bar">
+                <div>
+                    <label for="ipCam">IP de la ESP32-CAM</label>
+                    <input id="ipCam" type="text" value="192.168.4.2" placeholder="192.168.4.2">
+                </div>
+                <button class="btn-cam" onclick="startCamera()">
+                    ACTIVAR CÁMARA
+                </button>
+            </div>
+
+            <div class="cam-viewport">
+                <img id="camera" class="camera" alt="Esperando video de la cámara">
+            </div>
+        </section>
+    </div>
+
+    <!-- COLUMNA DERECHA: ACTUADORES Y SENSORES -->
+    <div class="col">
+        <section class="panel">
+            <div class="panel-title">
+                <span>⚙ Actuadores auxiliares</span>
+            </div>
+
+            <div class="actions">
+                <button onclick="controlHopper(true)">ABRIR TOLVA</button>
+                <button onclick="controlHopper(false)">CERRAR TOLVA</button>
+                <button onclick="controlLED(true)">ENCENDER LUCES</button>
+                <button onclick="controlLED(false)">APAGAR LUCES</button>
+            </div>
+        </section>
+
+        <section class="panel sensors-panel">
+            <div class="panel-title">
+                <span>📊 Sensores</span>
+                <span id="mqState" class="mq-state">Esperando datos...</span>
+            </div>
+
+            <div class="data">
+                <div class="sensor">
+                    MQ-4 / Metano
+                    <strong id="mq4">--</strong>
+                </div>
+
+                <div class="sensor">
+                    MQ-7 / Monóxido CO
+                    <strong id="mq7">--</strong>
+                </div>
+
+                <div class="sensor">
+                    MQ-135 / Aire
+                    <strong id="mq135">--</strong>
+                </div>
+
+                <div class="sensor">
+                    Temperatura
+                    <strong id="temp">-- °C</strong>
+                </div>
+
+                <div class="sensor">
+                    Pitch
+                    <strong id="pitch">-- °</strong>
+                </div>
+
+                <div class="sensor">
+                    Roll
+                    <strong id="roll">-- °</strong>
+                </div>
+            </div>
+
+            <div class="alert-box">
+                Estado de alerta
+                <strong id="alert">Sin datos</strong>
+            </div>
+        </section>
+    </div>
+
+</main>
+
+<script>
+let socket = null;
+let speed = 150;
+let connected = false;
+
+function connectRobot() {
+    const ip = document.getElementById("ipMain").value.trim();
+
+    if (!ip) {
+        alert("Ingresa la IP del ESP32");
+        return;
+    }
+
+    if (socket) {
+        socket.close();
+    }
+
+    socket = new WebSocket("ws://" + ip + ":81");
+
+    socket.onopen = function() {
+        connected = true;
+
+        const st = document.getElementById("status");
+        st.textContent = "Conectado";
+        st.classList.add("online");
+
+        document.getElementById("connectionInfo").textContent = "Comunicación establecida";
+        stopRobot();
+    };
+
+    socket.onmessage = function(event) {
+        try {
+            const data = JSON.parse(event.data);
+            updateSensors(data);
+        } catch (error) {
+            console.error("Error leyendo telemetría", error);
+        }
+    };
+
+    socket.onerror = function() {
+        document.getElementById("connectionInfo").textContent = "Error de conexión";
+    };
+
+    socket.onclose = function() {
+        connected = false;
+
+        const st = document.getElementById("status");
+        st.textContent = "Desconectado";
+        st.classList.remove("online");
+
+        document.getElementById("connectionInfo").textContent = "Conexión cerrada";
+    };
+}
+
+function sendCommand(command) {
+    if (!connected || !socket || socket.readyState !== WebSocket.OPEN) {
+        console.warn("Robot desconectado");
+        return;
+    }
+
+    socket.send(JSON.stringify(command));
+}
+
+function updateSpeed() {
+    speed = Number(document.getElementById("speed").value);
+    document.getElementById("speedValue").textContent = speed;
+}
+
+function move(direction) {
+    let left = 0;
+    let right = 0;
+
+    switch (direction) {
+        case "forward":
+            left = speed;
+            right = speed;
+            break;
+        case "backward":
+            left = -speed;
+            right = -speed;
+            break;
+        case "left":
+            left = -speed;
+            right = speed;
+            break;
+        case "right":
+            left = speed;
+            right = -speed;
+            break;
+    }
+
+    sendCommand({
+        izq: left,
+        der: right
+    });
+}
+
+function stopRobot() {
+    sendCommand({
+        izq: 0,
+        der: 0
+    });
+}
+
+function controlHopper(open) {
+    sendCommand({
+        hopper: open
+    });
+}
+
+function controlLED(on) {
+    sendCommand({
+        led: on
+    });
+}
+
+function startCamera() {
+    const ip = document.getElementById("ipCam").value.trim();
+    document.getElementById("camera").src = "http://" + ip + "/stream";
+}
+
+function updateSensors(data) {
+    if (data.v_mq4 !== undefined)
+        document.getElementById("mq4").textContent = data.v_mq4;
+
+    if (data.v_mq7 !== undefined)
+        document.getElementById("mq7").textContent = data.v_mq7;
+
+    if (data.v_mq135 !== undefined)
+        document.getElementById("mq135").textContent = data.v_mq135;
+
+    if (data.temp !== undefined)
+        document.getElementById("temp").textContent = data.temp + " °C";
+
+    if (data.pitch !== undefined)
+        document.getElementById("pitch").textContent = data.pitch + " °";
+
+    if (data.roll !== undefined)
+        document.getElementById("roll").textContent = data.roll + " °";
+
+    if (data.mq_ready !== undefined) {
+        const mqEl = document.getElementById("mqState");
+        mqEl.textContent = data.mq_ready ? "Gases listos" : "Calibrando...";
+        mqEl.classList.toggle("ready", Boolean(data.mq_ready));
+    }
+
+    if (data.alerta !== undefined)
+        document.getElementById("alert").textContent = data.alerta;
+}
+
+document.addEventListener("keydown", function(e) {
+    if (e.repeat) return;
+
+    const keys = {
+        "w": "forward",
+        "s": "backward",
+        "a": "left",
+        "d": "right"
+    };
+
+    const direction = keys[e.key.toLowerCase()];
+
+    if (direction) {
+        e.preventDefault();
+        move(direction);
+    }
+
+    if (e.code === "Space") {
+        e.preventDefault();
+        stopRobot();
+    }
+});
+
+document.addEventListener("keyup", function(e) {
+    if (["w", "a", "s", "d"].includes(e.key.toLowerCase())) {
+        stopRobot();
+    }
+});
+
+window.addEventListener("blur", stopRobot);
+window.addEventListener("beforeunload", stopRobot);
+</script>
+
+</body>
+</html>
